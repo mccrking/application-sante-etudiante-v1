@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/rappel.dart';
+import 'notification_service.dart';
 
 class RappelService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final NotificationService _notificationService = NotificationService();
 
   // Ajouter un rappel
   Future<String> ajouterRappel(String userId, Rappel rappel) async {
@@ -12,6 +14,18 @@ class RappelService {
           .doc(userId)
           .collection('rappels')
           .add(rappel.toMap());
+      
+      // Programmer la notification
+      final rappelAvecId = Rappel(
+        id: doc.id,
+        titre: rappel.titre,
+        type: rappel.type,
+        heureRappel: rappel.heureRappel,
+        joursSemaine: rappel.joursSemaine,
+        actif: rappel.actif,
+      );
+      await _notificationService.scheduleRappel(rappelAvecId);
+      
       return doc.id;
     } catch (e) {
       rethrow;
@@ -31,6 +45,17 @@ class RappelService {
           .collection('rappels')
           .doc(rappelId)
           .update(rappel.toMap());
+      
+      // Reprogrammer la notification
+      final rappelAvecId = Rappel(
+        id: rappelId,
+        titre: rappel.titre,
+        type: rappel.type,
+        heureRappel: rappel.heureRappel,
+        joursSemaine: rappel.joursSemaine,
+        actif: rappel.actif,
+      );
+      await _notificationService.scheduleRappel(rappelAvecId);
     } catch (e) {
       rethrow;
     }
@@ -45,6 +70,9 @@ class RappelService {
           .collection('rappels')
           .doc(rappelId)
           .delete();
+      
+      // Annuler les notifications
+      await _notificationService.cancelRappel(rappelId);
     } catch (e) {
       rethrow;
     }
@@ -59,6 +87,12 @@ class RappelService {
           .collection('rappels')
           .doc(rappelId)
           .update({'actif': actif});
+      
+      // Récupérer le rappel complet pour reprogrammer
+      final rappel = await getRappel(userId, rappelId);
+      if (rappel != null) {
+        await _notificationService.scheduleRappel(rappel);
+      }
     } catch (e) {
       rethrow;
     }

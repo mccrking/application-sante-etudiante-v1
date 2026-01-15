@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/rappel_service.dart';
+import '../../services/notification_service.dart';
 import '../../models/rappel.dart';
+import '../../models/notification_sound.dart';
 import 'package:intl/intl.dart';
 
 class RappelsScreen extends StatelessWidget {
@@ -20,7 +23,29 @@ class RappelsScreen extends StatelessWidget {
     final rappelService = RappelService();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Rappels Santé')),
+      appBar: AppBar(
+        title: const Text('Rappels Santé'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_active),
+            tooltip: 'Tester notification',
+            onPressed: () async {
+              await NotificationService().showTestNotification(
+                '🔔 Test Notification',
+                'Si vous voyez ceci, les notifications fonctionnent !',
+              );
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Notification de test envoyée !'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
       body: StreamBuilder<List<Rappel>>(
         stream: rappelService.streamRappels(userId),
         builder: (context, snapshot) {
@@ -157,6 +182,9 @@ class RappelsScreen extends StatelessWidget {
     String type = 'medicament';
     TimeOfDay heure = TimeOfDay.now();
     List<int> joursSemaine = [1, 2, 3, 4, 5, 6, 7];
+    String selectedSound = 'default';
+    String? customSoundPath;
+    String? customSoundName;
 
     await showDialog(
       context: context,
@@ -205,6 +233,72 @@ class RappelsScreen extends StatelessWidget {
                     }
                   },
                 ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: selectedSound,
+                  decoration: const InputDecoration(
+                    labelText: 'Sonnerie',
+                    prefixIcon: Icon(Icons.music_note),
+                  ),
+                  items: NotificationSound.availableSounds.map((sound) {
+                    return DropdownMenuItem(
+                      value: sound.id,
+                      child: Text(sound.name),
+                    );
+                  }).toList(),
+                  onChanged: (value) async {
+                    if (value == 'custom') {
+                      // Ouvrir le sélecteur de fichier
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.audio,
+                        allowMultiple: false,
+                      );
+
+                      if (result != null && result.files.isNotEmpty) {
+                        setState(() {
+                          selectedSound = value!;
+                          customSoundPath = result.files.first.path;
+                          customSoundName = result.files.first.name;
+                        });
+
+                        // Afficher confirmation
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Musique sélectionnée: ${result.files.first.name}',
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      }
+                    } else if (value != null) {
+                      setState(() {
+                        selectedSound = value;
+                        customSoundPath = null;
+                        customSoundName = null;
+                      });
+                      // Jouer un aperçu du son
+                      NotificationService().showTestNotification(
+                        '🔔 Aperçu Sonnerie',
+                        'Ceci est le son "${NotificationSound.getById(value).name}"',
+                      );
+                    }
+                  },
+                ),
+                if (customSoundName != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      '🎵 $customSoundName',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.teal.shade700,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -230,6 +324,8 @@ class RappelsScreen extends StatelessWidget {
                     type: type,
                     heureRappel: dateTime,
                     joursSemaine: joursSemaine,
+                    soundId: selectedSound,
+                    customSoundPath: customSoundPath,
                   );
 
                   await RappelService().ajouterRappel(userId, rappel);

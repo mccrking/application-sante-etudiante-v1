@@ -8,6 +8,8 @@ class Rappel {
   final List<int> joursSemaine; // 1-7 (lundi-dimanche)
   final bool actif;
   final String? notes;
+  final String soundId; // ID du son de notification
+  final String? customSoundPath; // Chemin du fichier audio personnalisé
 
   Rappel({
     this.id,
@@ -17,6 +19,8 @@ class Rappel {
     this.joursSemaine = const [1, 2, 3, 4, 5, 6, 7],
     this.actif = true,
     this.notes,
+    this.soundId = 'default',
+    this.customSoundPath,
   });
 
   factory Rappel.fromFirestore(DocumentSnapshot doc) {
@@ -31,6 +35,8 @@ class Rappel {
       ),
       actif: data['actif'] ?? true,
       notes: data['notes'],
+      soundId: data['soundId'] ?? 'default',
+      customSoundPath: data['customSoundPath'],
     );
   }
 
@@ -42,6 +48,8 @@ class Rappel {
       'joursSemaine': joursSemaine,
       'actif': actif,
       'notes': notes,
+      'soundId': soundId,
+      'customSoundPath': customSoundPath,
     };
   }
 
